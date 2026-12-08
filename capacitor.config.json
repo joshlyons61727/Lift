@@ -1,5 +1,9 @@
 {
   "appId": "com.joshlyons.lift",
   "appName": "Lift",
-  "webDir": "www"
+  "webDir": "www",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "auto",
+    "backgroundColor": "#3B2416"
+  }
 }

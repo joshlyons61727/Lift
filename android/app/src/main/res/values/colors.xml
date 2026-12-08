@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="liftBrown">#3B2416</color>
+    <color name="colorPrimary">#3B2416</color>
+    <color name="colorPrimaryDark">#24170F</color>
+    <color name="colorAccent">#D49A17</color>
+</resources>

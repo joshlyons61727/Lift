@@ -1,0 +1,73 @@
+name: Build Lift APK
+# Builds the Android app whenever the app's code changes, and publishes it as a new release.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'www/**'
+      - 'android/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      LIFT_BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install build tools
+        run: npm ci
+
+      - name: Fetch the display font (Alfa Slab One, SIL Open Font License)
+        shell: bash
+        run: |
+          mkdir -p www/fonts
+          curl -fsSL --retry 3 -o www/fonts/AlfaSlabOne-Regular.ttf https://github.com/google/fonts/raw/main/ofl/alfaslabone/AlfaSlabOne-Regular.ttf
+          curl -fsSL --retry 3 -o www/fonts/OFL.txt https://github.com/google/fonts/raw/main/ofl/alfaslabone/OFL.txt
+          test "$(stat -c %s www/fonts/AlfaSlabOne-Regular.ttf)" -gt 20000
+
+      - name: Stamp the version number
+        run: echo "window.LIFT_VERSION = {build: ${LIFT_BUILD}, name: \"1.0.${LIFT_BUILD}\"};" > www/version.js
+
+      - name: Copy the app into the Android project
+        run: npx cap sync android
+
+      - name: Build the APK
+        shell: bash
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk Lift.apk
+          ls -la Lift.apk
+          gh release create "v${LIFT_BUILD}" Lift.apk \
+            --title "Lift 1.0.${LIFT_BUILD}" \
+            --notes "Download **Lift.apk** below on your Android phone and open it to install or update. Your workouts stay in place when you update." \
+            --latest
