@@ -287,6 +287,19 @@ main{padding-top:18px}
 .cropring{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.55), inset 0 0 0 2px rgba(255,246,230,.85);pointer-events:none}
 .zoom{width:100%;accent-color:var(--acc)}
 .chips.wrap{flex-wrap:wrap;overflow:visible}
+.vidtag.qv{cursor:pointer;padding:7px 12px;font-size:13px;display:inline-flex;align-items:center;box-shadow:inset 0 0 0 1.5px var(--acc)}
+.vidtag.qv.sm{padding:2px 8px;font-size:11px;margin-left:6px;vertical-align:middle}
+.picklist button.pickrow{display:flex;align-items:center;gap:8px}
+.pickrow .t{flex:1;min-width:0}
+.qvo{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:14px}
+.qvbox{width:min(100%,560px);max-height:94vh;overflow:auto;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:12px}
+.qvhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 4px 10px}
+.qvhead b{font-family:var(--display);font-weight:400;font-size:19px;letter-spacing:.4px}
+.qvhead .fsclose{position:static;flex:none;width:40px;height:40px;background:var(--field);color:var(--text);box-shadow:inset 0 0 0 2px var(--line)}
+.qvbox video{width:100%;max-height:66vh;display:block;border-radius:12px;background:#000}
+.qvnote{font-size:12px;color:var(--muted);margin:6px 4px 0}
+.qvfoot{display:flex;gap:8px;margin-top:10px}
+.qvfoot .btn{flex:1}
 .setnote:empty{display:none}
 .kbnote{font-weight:600}
 .rtcard{border-color:var(--acc)}
@@ -1028,9 +1041,15 @@ function render(force = true){
 app.addEventListener("focusout", () => setTimeout(() => { if (pendingRender && !isEditing()) render(); }, 50));
 function go(v){
   if (v.name === "log") S.knownPRs = prKeys(prSets(v.date));
+  view().sy = window.scrollY;            // remember where this screen was scrolled, for the way back
   S.stack.push(v); render(); window.scrollTo(0,0);
 }
-function back(){ if (S.stack.length > 1) { S.stack.pop(); render(); window.scrollTo(0,0); } }
+function back(){
+  if (S.stack.length < 2) return;
+  S.stack.pop(); render();
+  const y = view().sy || 0; window.scrollTo(0, y);
+  if (y) requestAnimationFrame(() => window.scrollTo(0, y));   // again once the page has laid out
+}
 
 let toastT = null;
 function toast(msg){
@@ -1141,6 +1160,7 @@ VIEWS.log = v => {
     const exId = g[0].ex, ex = map[exId] || {name:"(deleted exercise)", type:"WEIGHT"}, kb = !!map[exId] && exEquip(ex) === "Kettlebell";
     return `<section class="card">
       <div class="cardhead"><div class="name"><b>${esc(ex.name)}</b><span>${TYPES[ex.type]} · ${g.filter(x => x.done !== false).length}/${g.length} done</span></div>
+        ${vidBtn(exId)}
         <button class="btn text sm" data-act="fill" data-ex="${exId}" data-sec="${sec}">Fill from last</button>
         <button class="icon" data-act="rmex" data-ex="${exId}" data-sec="${sec}" aria-label="Remove exercise">✕</button></div>
       ${g.map((s,i) => setRow(s, i, ex.type, prs[s.id], date < S.openDate, kb)).join("")}
@@ -1198,7 +1218,7 @@ VIEWS.history = v => {
     detail = `<section class="card"><b style="font-size:17px">${esc(pretty(v.sel))}</b>
       ${note ? `<div class="setnote" style="margin:6px 0 0">${esc(note)}</div>` : ""}
       ${groups.length || rtDone.length ? rtDone.filter(s => secOf(s) === "warm").map(rtLine).join("") + groups.map(g => { const fin = g.filter(x => x.s.done !== false), skip = g.length - fin.length;
-          return `<div class="dayex"><b>${esc(g[0].ex.name)} · ${fin.length}/${g.length} ✓</b><div>${fin.map(x => esc(fmtSet(x.s, x.ex.type))).join(", &nbsp;") || "None finished"}${skip ? ` &nbsp;<i>(${skip} ${v.sel < S.openDate ? "skipped" : "planned"})</i>` : ""}</div></div>`; }).join("") + rtDone.filter(s => secOf(s) !== "warm").map(rtLine).join("") +
+          return `<div class="dayex"><b>${esc(g[0].ex.name)} · ${fin.length}/${g.length} ✓ ${vidBtn(g[0].ex.id, "sm")}</b><div>${fin.map(x => esc(fmtSet(x.s, x.ex.type))).join(", &nbsp;") || "None finished"}${skip ? ` &nbsp;<i>(${skip} ${v.sel < S.openDate ? "skipped" : "planned"})</i>` : ""}</div></div>`; }).join("") + rtDone.filter(s => secOf(s) !== "warm").map(rtLine).join("") +
         `<button class="btn primary" style="margin-top:8px" data-act="openday" data-d="${v.sel}">View / edit this day</button>`
       : `<p class="muted">No workout logged.</p><button class="btn outline" data-act="openday" data-d="${v.sel}">Log this day</button>`}
     </section>`;
@@ -1248,6 +1268,7 @@ VIEWS.trends = v => {
     <div class="chips">${RANGES.map(r => `<button class="chip${r[0] === v.range ? " on" : ""}" data-act="range" data-k="${r[0]}">${r[0]}</button>`).join("")}</div>
     <section class="card">${chart}</section>
     ${change}
+    ${exVideo(ex) ? `<button class="btn outline wide" style="margin-bottom:12px" data-qv="${ex.id}">▶&nbsp; Watch the ${esc(ex.name)} video</button>` : ""}
     <section class="card"><b style="font-size:17px">🏆 Personal records</b>
       ${recs.length ? recs.map(r => `<div class="rec"><span>${esc(r.label)}<small>${esc(pretty(r.date))}</small></span><b>${esc(r.value)}</b></div>`).join("") : `<p class="muted">None yet</p>`}
     </section></main>`;
@@ -1401,10 +1422,11 @@ const sortChips = (attr) => { const cur = LIB_SORTS.some(x => x[0] === ST().libS
   return `<label class="sortsel"><span>Sort by</span><select ${attr}>${LIB_SORTS.map(([k, l]) => `<option value="${k}"${cur === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>`; };
 /** Which lifts to show: set = "all" | "fav" | "mine" | "hid", narrowed by equipment (eq). Filters combine. */
 const libFilter = (e, set, eq) => (set === "hid" ? e.hidden : !e.hidden) && (set !== "fav" || isFav(e)) && (set !== "mine" || !isBuiltin(e)) && (!eq || exEquip(e) === eq);
-const filterBar = (setAttr, eqAttr, eqs, set, eq, hidN = 0) => `<div class="chips filterbar" style="margin-top:8px">${
+const filterBar = (setAttr, eqAttr, eqs, set, eq, hidN = 0, clearAttr = "data-eqclear") => `<div class="chips filterbar" style="margin-top:8px">${
   [["all","All"],["fav","★ Favorites"],["mine","My lifts"]].concat(hidN ? [["hid", `Hidden (${hidN})`]] : [])
     .map(([k, l]) => `<button class="chip${set === k ? " on" : ""}" ${setAttr}="${k}">${l}</button>`).join("")}
-  <span class="chip eqchip${eq ? " on" : ""}"><select ${eqAttr} aria-label="Filter by equipment"><option value="">${eq ? "Any equipment" : "Equipment"}</option>${eqs.map(q => `<option${eq === q ? " selected" : ""}>${q}</option>`).join("")}</select></span></div>`;
+  ${eq ? `<button class="chip on" ${clearAttr} aria-label="Clear the ${esc(eq)} filter">${esc(eq)} ✕</button>`
+       : `<span class="chip eqchip"><select ${eqAttr} aria-label="Filter by equipment"><option value="">Equipment</option>${eqs.map(q => `<option>${q}</option>`).join("")}</select></span>`}</div>`;
 const filterEmpty = set => set === "fav" ? "No favorites here yet. Tap ☆ at the top of a lift's page to add it." : set === "mine" ? "No lifts of your own here yet. Make one with + New exercise." : "No exercises match.";
 
 VIEWS.library = v => {
@@ -1418,11 +1440,11 @@ VIEWS.library = v => {
   const body = groups.map(([t, items]) => `${t ? `<div class="sect">${esc(t.toUpperCase())}</div>` : `<div style="height:10px"></div>`}<section class="card">${items.map(e => {
       const note = [libNote(e, st, sort), e.hidden ? "hidden" : "", !e.hidden && !e.desc ? "no description yet" : "", isBuiltin(e) ? "" : "your lift"].filter(Boolean).join(" · ");
       return `<button class="librow" data-act="openex" data-id="${e.id}"><span class="t"${e.hidden ? ' style="color:var(--muted)"' : ""}>${isFav(e) ? '<span class="fav">★</span>' : ""}${esc(e.name)}${note ? `<small>${esc(note)}</small>` : ""}</span>
-      <span class="etag">${esc(exEquip(e))}</span>${exVideo(e) ? `<span class="vidtag">▶</span>` : ""}<span>›</span></button>`; }).join("")}</section>`).join("")
+      <span class="etag">${esc(exEquip(e))}</span>${vidBtn(e.id)}<span>›</span></button>`; }).join("")}</section>`).join("")
     || `<div class="empty">${filterEmpty(v.set)}</div>`;
   return topBar("Exercise Library") + `<main>
     <input class="txt" data-in="libq" placeholder="Search exercises" value="${esc(v.q || "")}">
-    ${filterBar('data-act="libset" data-v', 'data-in="libeqsel"', eqs, v.set, v.eq, hiddenCount)}
+    ${filterBar('data-act="libset" data-v', 'data-in="libeqsel"', eqs, v.set, v.eq, hiddenCount, 'data-act="libeqclear"')}
     ${sortChips('data-in="libsort"')}
     ${v.set === "hid" ? `<p class="muted" style="font-size:13px;margin:10px 4px 0">Hidden lifts don't show when you add an exercise or build a plan. Their history is kept. Open one and tap <b>Unhide</b> to bring it back.</p>` : ""}
     ${body}
@@ -1491,6 +1513,33 @@ async function fullscreenVideo(ex){
   if (!document.fullscreenElement) { try { if (ov.requestFullscreen) { await ov.requestFullscreen({navigationUI: "hide"}); wentFull = true; } } catch(e) {} }
   if (wentFull) document.addEventListener("fullscreenchange", onfs);
 }
+/** A small ▶ button for a lift that has a video. `ref` is an exercise id, or "cat:<key>" for a built-in not in the library yet. */
+function vidRef(ref){
+  if (typeof ref !== "string") return null;
+  if (ref.startsWith("cat:")) { const c = CATALOG[ref.slice(4)]; return c ? {key: ref.slice(4), name: c.name} : null; }
+  return (S.exercises || []).find(e => e.id === ref) || null;
+}
+const vidBtn = (ref, cls = "") => { const ex = vidRef(ref); return ex && exVideo(ex) ? `<span role="button" tabindex="0" class="vidtag qv ${cls}" data-qv="${esc(ref)}" aria-label="Watch ${esc(ex.name)}">▶</span>` : ""; };
+/** Plays a lift's video on top of whatever is open (a page or a dialog) without leaving it, so closing it puts you back exactly where you were. */
+function quickVideo(ref){
+  const ex = vidRef(ref), info = ex && exVideoInfo(ex); if (!info || !info.id) return;
+  closeQuickVideo();
+  const ov = document.createElement("div"); ov.className = "qvo";
+  const inLib = !ref.startsWith("cat:") && !(view().name === "exercise" && view().id === ref);
+  ov.innerHTML = `<div class="qvbox"><div class="qvhead"><b>${esc(ex.name)}</b><button class="fsclose" data-x aria-label="Close">✕</button></div>
+    <video src="${mediaUrl(info.id)}" muted autoplay loop playsinline controls></video>
+    ${info.fallback ? `<p class="qvnote">Showing the ${ST().demo === "woman" ? "man's" : "woman's"} video; the other version isn't available yet.</p>` : ""}
+    <div class="qvfoot">${inLib ? `<button class="btn tonal" data-guide>Form guide</button>` : ""}<button class="btn primary" data-x>Close</button></div></div>`;
+  document.body.appendChild(ov);
+  ov.addEventListener("click", e => {
+    if (e.target === ov || e.target.closest("[data-x]")) { closeQuickVideo(); return; }
+    if (e.target.closest("[data-guide]")) { closeQuickVideo(); if ($("#modal").classList.contains("open")) closeModal(); go({name:"exercise", id:ref}); }
+  });
+  const v = $("video", ov); v.onerror = () => { v.replaceWith(Object.assign(document.createElement("p"), {className:"qvnote", textContent:"This video couldn't be loaded."})); };
+}
+function closeQuickVideo(){ const o = $(".qvo"); if (o) o.remove(); }
+// One listener for every ▶ button, wherever it sits (pages and dialogs). It runs first so the row underneath isn't triggered.
+document.addEventListener("click", e => { const el = e.target.closest && e.target.closest("[data-qv]"); if (!el) return; e.preventDefault(); e.stopPropagation(); quickVideo(el.dataset.qv); }, true);
 function playVideo(ex){
   const vid = exVideo(ex); if (!vid) return;
   modal(`<h3>${esc(ex.name)}</h3><video class="player" src="${mediaUrl(vid)}" controls autoplay playsinline></video>
@@ -1672,7 +1721,7 @@ function openPicker(onPick, pred){
   const draw = () => {
     const {groups, st, sort} = libGroups(list.filter(e => e.name.toLowerCase().includes(q) && libFilter(e, set, eq)));
     return groups.map(([t, items]) => (t ? `<div class="grp">${esc(t)}</div>` : "") + items.map(e => { const n = libNote(e, st, sort);
-      return `<button data-pick="${e.id}">${isFav(e) ? '<span class="fav">★</span>' : ""}${esc(e.name)}<span class="etag">${esc(exEquip(e))}</span>${n ? `<small class="muted" style="display:block;font-size:12px">${esc(n)}</small>` : ""}</button>`; }).join("")).join("")
+      return `<button data-pick="${e.id}" class="pickrow"><span class="t">${isFav(e) ? '<span class="fav">★</span>' : ""}${esc(e.name)}<span class="etag">${esc(exEquip(e))}</span>${n ? `<small class="muted" style="display:block;font-size:12px">${esc(n)}</small>` : ""}</span>${vidBtn(e.id)}</button>`; }).join("")).join("")
       || `<p class="muted">${set === "all" ? "No match. Add new exercises in the Exercise Library." : filterEmpty(set)}</p>`;
   };
   modal(`<h3>Choose exercise</h3><input class="txt" placeholder="Search" data-q>
@@ -1683,7 +1732,7 @@ function openPicker(onPick, pred){
     const pl = $(".picklist", sh);
     $("[data-q]", sh).oninput = e => { q = e.target.value.trim().toLowerCase(); pl.innerHTML = draw(); };
     const fb = $("[data-fbar]", sh), redraw = () => { fb.innerHTML = filterBar("data-set", "data-eqsel", eqs, set, eq); pl.innerHTML = draw(); };
-    fb.onclick = e => { const b = e.target.closest("[data-set]"); if (!b) return; set = b.dataset.set; redraw(); };
+    fb.onclick = e => { if (e.target.closest("[data-eqclear]")) { eq = ""; redraw(); return; } const b = e.target.closest("[data-set]"); if (!b) return; set = b.dataset.set; redraw(); };
     fb.onchange = e => { if (e.target.matches("[data-eqsel]")) { eq = e.target.value; redraw(); } };
     $("[data-sort]", sh).onchange = e => { setST("libSort", e.target.value); pl.innerHTML = draw(); };
     pl.onclick = e => {
@@ -1883,7 +1932,7 @@ VIEWS.template = v => {
     const ex = map[it.ex] || {name:"(deleted exercise)", type:"WEIGHT"};
     const repsField = ex.type === "WEIGHT" || ex.type === "BODYWEIGHT"
       ? `<label class="fld" style="max-width:90px"><span>reps</span><input inputmode="numeric" data-in="tplreps" data-i="${i}" value="${it.reps ?? ""}"></label>` : "";
-    return `<div class="tplrow"><div class="top2"><div class="t"><b>${esc(ex.name)}</b><small>${TYPES[ex.type]}</small></div>${moves}</div>
+    return `<div class="tplrow"><div class="top2"><div class="t"><b>${esc(ex.name)}</b><small>${TYPES[ex.type]}</small></div>${vidBtn(it.ex)}${moves}</div>
       <div class="bot"><div class="stepper"><button data-act="tplsets" data-i="${i}" data-n="-1" aria-label="Fewer sets">−</button><span>${plural(it.sets, "set")}</span><button data-act="tplsets" data-i="${i}" data-n="1" aria-label="More sets">+</button></div>${repsField}${secSel(it, i)}</div></div>`; };
   const showSecs = t.items.some(x => secOf(x) !== "main");
   const rows = SECS.map(([sk, sl]) => { const idx = t.items.map((x, j) => secOf(x) === sk ? j : -1).filter(j => j >= 0); if (!idx.length) return "";
@@ -1986,7 +2035,7 @@ VIEWS.routine = v => {
   if (!r) return topBar("Stretch routine") + `<main><div class="empty">This routine was deleted.</div></main>`;
   const map = exById();
   const rows = r.items.map((it, i) => { const ex = map[it.ex] || {name:"(deleted exercise)"};
-    return `<div class="tplrow"><div class="top2"><div class="t"><b>${esc(ex.name)}</b><small>${it.side ? `${it.secs} s each side` : `${it.secs} s`}</small></div>
+    return `<div class="tplrow"><div class="top2"><div class="t"><b>${esc(ex.name)}</b><small>${it.side ? `${it.secs} s each side` : `${it.secs} s`}</small></div>${vidBtn(it.ex)}
         <button class="icon" data-act="rtmove" data-i="${i}" data-n="-1" aria-label="Move up"${i === 0 ? " disabled" : ""}>↑</button>
         <button class="icon" data-act="rtmove" data-i="${i}" data-n="1" aria-label="Move down"${i === r.items.length - 1 ? " disabled" : ""}>↓</button>
         <button class="icon" data-act="rtrm" data-i="${i}" aria-label="Remove">✕</button></div>
@@ -2466,7 +2515,7 @@ VIEWS.wizard = v => {
         <input class="txt" data-in="wzname" data-t="${ti}" value="${esc(t.name)}" style="font-weight:700;margin-bottom:6px">
         ${rtRow(t, ti, "warm", "Warm-up")}
         ${t.items.map((it, ii) => { const nm = wzRefName(it.ref), isNew = it.ref.startsWith("cat:") && !(S.exercises || []).some(e => e.key === it.key);
-          return `<div class="exrow"><div class="t">${esc(nm)}<small>${it.reps != null ? `${it.sets} × ${it.reps}` : plural(it.sets, "set")}${isNew ? " · new to your library" : ""}</small></div>
+          return `<div class="exrow"><div class="t">${esc(nm)}<small>${it.reps != null ? `${it.sets} × ${it.reps}` : plural(it.sets, "set")}${isNew ? " · new to your library" : ""}</small></div>${vidBtn(it.ref)}
             ${it.slot ? `<button class="icon" data-act="wzswap" data-t="${ti}" data-i="${ii}" aria-label="Swap">⇄</button>` : ""}
             <button class="icon" data-act="wzrm" data-t="${ti}" data-i="${ii}" aria-label="Remove">✕</button></div>`; }).join("")}
         ${rtRow(t, ti, "cool", "Cool-down")}
@@ -2969,6 +3018,7 @@ VIEWS.body = v => {
 // ---- the phone's back button ----
 // Closes whatever is on top (video, dialog), then goes back a screen; on the front page it puts Lift in the background.
 function hardwareBack(){
+  if ($(".qvo")) { closeQuickVideo(); return; }
   if (rtp) { closeRoutine(); return; }
   const fsv = $(".fsv"); if (fsv) { const b = $(".fsclose", fsv); if (b) b.click(); else fsv.remove(); return; }
   if ($("#cele").classList.contains("show")) { $("#cele").classList.remove("show"); return; }
@@ -3088,6 +3138,7 @@ app.addEventListener("click", e => {
     case "heronone": { const old = safeId(ST().hero); setST("hero", "none"); render(); if (old && !isPresetHero(old) && assetsApi) { try { assetsApi.delete(old); } catch(e) {} } break; }
     case "demo": setST("demo", el.dataset.v); render(); break;
     case "libset": v.set = el.dataset.v; render(); break;
+    case "libeqclear": v.eq = null; render(); break;
     case "fav": { const id = el.dataset.id, f = (ST().favs || []).slice(), i = f.indexOf(id); if (i >= 0) f.splice(i, 1); else f.push(id); setST("favs", f); render(); toast(i >= 0 ? "Removed from favorites" : "Added to favorites"); break; }
     case "renameex": {
       const ex = S.exercises.find(e => e.id === el.dataset.id); if (!ex) break;
