@@ -580,8 +580,9 @@ function applyDefaults(){
 const ST_DEFAULT = () => ({dark:null, accent:7, hero:null, autoRest:false, restSec:120, demo:"man", favs:[], libSort:"move", pic:null});
 const ST = () => Object.assign(ST_DEFAULT(), (S.pid && S.psettings[S.pid]) || {});
 function setST(k, v){ if (!S.pid) return; const cur = Object.assign(ST_DEFAULT(), S.psettings[S.pid]); cur[k] = v; S.psettings[S.pid] = cur; markDirty("s_" + S.pid); }
-const PRESET_HEROES = [{id:"f39b07f8c5f291ad7afb6c4b664d69f4", name:"Barbell"}, {id:"c5c56bf7d0565b03d859d0a91cee8303", name:"Mister Lift"}];
+const PRESET_HEROES = [{id:"f39b07f8c5f291ad7afb6c4b664d69f4", name:"Barbell"}, {id:"c5c56bf7d0565b03d859d0a91cee8303", name:"Mister Lift"}, {id:"2c52504cea8fa943cfeaf96cd32472b6", name:"Ms. Lift", pos:"50% 8%"}];
 const isPresetHero = id => PRESET_HEROES.some(h => h.id === id);
+const heroPos = () => { const h = PRESET_HEROES.find(h => h.id === ST().hero); return h && h.pos ? ` style="object-position:${h.pos}"` : ""; };
 const heroSrc = () => { const h = ST().hero; if (h === "none") return null; return mediaUrl(h) || mediaUrl(HERO_ID); };
 const safeId = id => typeof id === "string" && /^[A-Za-z0-9_-]+$/.test(id) ? id : null;
 
@@ -699,7 +700,7 @@ const idb = (store, mode, fn) => openDB().then(d => new Promise((res, rej) => {
 
 // ---- photos and videos ----
 // Files that ship inside the app (media/<id>.<ext>); anything else is one the user added (kept in "blobs").
-const BUNDLED = {"075ff60505dd7959c72b785e0da403be":"png","196a33a1696c085668c202d1d0cca4bd":"png","2de174d261150ebc63206b6b82fa9525":"mp4","2fc6bec711b247c095ec760dcc8b41be":"mp4","5df623ac784bea3af917f0c047b7b6fa":"mp4","5f9b567b6a2d107dbcfb66a54cb7602f":"mp4","6127e0ced70fbb849b456e4c838e9d72":"mp4","61607bf38398c020cc246fa1f94025e0":"mp4","83febdff9f09afe0fac37cec3d20392b":"mp4","93d1e9464977e887b791fc93b19dbbf2":"mp4","983e697b5e2933dccbb2b57269a3de9c":"mp4","a0248153b6813169ea64ac02ab02bae9":"mp4","b0ce87ec093dcc7dd1b71e88ef477cb4":"mp4","b3799a50d288706f27bf05316efbc0e2":"mp4","c296f8545d695d3f4d0a52c857d80cba":"mp4","c5c56bf7d0565b03d859d0a91cee8303":"jpg","f39b07f8c5f291ad7afb6c4b664d69f4":"jpg","6d57ff7d9b11e42dbfbfda6bdbca20cc":"mp4","a89722ea944e11fb4a5d801c5b951ce1":"mp4","5a45f307f0d6f9289072fcc8cc8a955e":"mp4","84980d9d6a5c1d459f9ade60c21ea876":"mp4","08a3dd6a5e3fd08619cabd5a574dbe46":"mp4","72f9eaa3feef64620943d4c8ed06bffa":"mp4","98a3aba042686c2562b0ef812f024a17":"mp4","ffee8a0587f54d9780e1375ab53766ac":"mp4","5a9f64eb7c97a6d385667cf9147139dc":"mp4","1c8bd6caa86205189313b24ef31be291":"mp4","b820f646897d8925a7e8b122bccd7ce4":"mp4","b4adaea28740ef67a0ead21997b2c94f":"mp4","9ad95723d0f2f9aefe3390848d1d7444":"mp4","2ca261d60107c1ab845bd07534f69916":"mp4","09c53b0dbaab70aa8d2493d6dc875cbc":"mp4","bb08bb183e6a0c4fa04d2037f36f9e9e":"mp4","b5e760378f1db3587179dec1081d8e3e":"mp4","177b20be8ae1c6b770ce6c040d9b9f68":"mp4","45463868c70ab37c31c3b30ca60ba329":"mp4","fbdbff6de490d44b6bf8f6ec085f8794":"mp4","d73d8ed13568d906b5f8e8a07de9a8d1":"mp4","debe326f4f0a81526159e17561a29ed1":"mp4","cd15b1ecc29c4a7e85db4a877813fdb1":"mp4"};
+const BUNDLED = {"075ff60505dd7959c72b785e0da403be":"png","196a33a1696c085668c202d1d0cca4bd":"png","2de174d261150ebc63206b6b82fa9525":"mp4","2fc6bec711b247c095ec760dcc8b41be":"mp4","5df623ac784bea3af917f0c047b7b6fa":"mp4","5f9b567b6a2d107dbcfb66a54cb7602f":"mp4","6127e0ced70fbb849b456e4c838e9d72":"mp4","61607bf38398c020cc246fa1f94025e0":"mp4","83febdff9f09afe0fac37cec3d20392b":"mp4","93d1e9464977e887b791fc93b19dbbf2":"mp4","983e697b5e2933dccbb2b57269a3de9c":"mp4","a0248153b6813169ea64ac02ab02bae9":"mp4","b0ce87ec093dcc7dd1b71e88ef477cb4":"mp4","b3799a50d288706f27bf05316efbc0e2":"mp4","c296f8545d695d3f4d0a52c857d80cba":"mp4","c5c56bf7d0565b03d859d0a91cee8303":"jpg","f39b07f8c5f291ad7afb6c4b664d69f4":"jpg","2c52504cea8fa943cfeaf96cd32472b6":"jpg","6d57ff7d9b11e42dbfbfda6bdbca20cc":"mp4","a89722ea944e11fb4a5d801c5b951ce1":"mp4","5a45f307f0d6f9289072fcc8cc8a955e":"mp4","84980d9d6a5c1d459f9ade60c21ea876":"mp4","08a3dd6a5e3fd08619cabd5a574dbe46":"mp4","72f9eaa3feef64620943d4c8ed06bffa":"mp4","98a3aba042686c2562b0ef812f024a17":"mp4","ffee8a0587f54d9780e1375ab53766ac":"mp4","5a9f64eb7c97a6d385667cf9147139dc":"mp4","1c8bd6caa86205189313b24ef31be291":"mp4","b820f646897d8925a7e8b122bccd7ce4":"mp4","b4adaea28740ef67a0ead21997b2c94f":"mp4","9ad95723d0f2f9aefe3390848d1d7444":"mp4","2ca261d60107c1ab845bd07534f69916":"mp4","09c53b0dbaab70aa8d2493d6dc875cbc":"mp4","bb08bb183e6a0c4fa04d2037f36f9e9e":"mp4","b5e760378f1db3587179dec1081d8e3e":"mp4","177b20be8ae1c6b770ce6c040d9b9f68":"mp4","45463868c70ab37c31c3b30ca60ba329":"mp4","fbdbff6de490d44b6bf8f6ec085f8794":"mp4","d73d8ed13568d906b5f8e8a07de9a8d1":"mp4","debe326f4f0a81526159e17561a29ed1":"mp4","cd15b1ecc29c4a7e85db4a877813fdb1":"mp4"};
 const blobUrls = {};
 const mediaUrl = id => { id = safeId(id); if (!id) return ""; return BUNDLED[id] ? `media/${id}.${BUNDLED[id]}` : (blobUrls[id] || ""); };
 const hasMedia = id => !!mediaUrl(id);
@@ -907,7 +908,7 @@ VIEWS.home = () => {
     </header>
   <main class="home">
     ${update ? `<button class="updatebar" data-act="getupdate">A new version of Lift is ready · tap to update</button>` : ""}
-    ${heroSrc() ? `<img class="hero" src="${heroSrc()}" alt="" onerror="this.remove()">` : ""}
+    ${heroSrc() ? `<img class="hero" src="${heroSrc()}"${heroPos()} alt="" onerror="this.remove()">` : ""}
     <div class="eyebrow">TODAY</div>
     <div class="todaydate">${esc(long)}</div>
     ${(() => { const pl = planFor(t); return pl ? `<div class="todayplan">${pl.t ? "Today: " + esc(pl.t.name) : "Rest day"}</div>` : ""; })()}
