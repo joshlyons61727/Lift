@@ -49,7 +49,9 @@ jobs:
           test "$(stat -c %s www/fonts/AlfaSlabOne-Regular.ttf)" -gt 20000
 
       - name: Stamp the version number
-        run: echo "window.LIFT_VERSION = {build: ${LIFT_BUILD}, name: \"1.0.${LIFT_BUILD}\"};" > www/version.js
+        run: |
+          printf 'window.LIFT_VERSION = {build: %s, name: "1.0.%s"};\n' "$LIFT_BUILD" "$LIFT_BUILD" > www/version.js
+          cat www/version.js
 
       - name: Copy the app into the Android project
         run: npx cap sync android
