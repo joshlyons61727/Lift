@@ -253,6 +253,7 @@ main{padding-top:18px}
 .btn.big{font-family:var(--display);font-weight:400;letter-spacing:1.5px;text-transform:uppercase;font-size:18px}
 .btn.primary{box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
 .btn.outline{border-width:2px}
+body.typing .fab{display:none}
 .fab{border-radius:16px;font-family:var(--display);font-weight:400;letter-spacing:.8px}
 .hero{border-radius:14px;box-shadow:none;border:3px solid var(--card);outline:1.5px solid var(--line)}
 .chip{border-radius:12px}
@@ -1039,6 +1040,18 @@ function render(force = true){
   updateSync();
 }
 app.addEventListener("focusout", () => setTimeout(() => { if (pendingRender && !isEditing()) render(); }, 50));
+// Keep the field being typed in visible above the phone's keyboard, and hide the floating button while typing.
+const isField = el => el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA") && !/^(checkbox|radio|file|range|button|date)$/.test(el.type);
+function keepFieldVisible(){
+  const el = document.activeElement; if (!isField(el)) return;
+  const r = el.getBoundingClientRect(), vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  if (r.top < 70 || r.bottom > vh - 16) { try { el.scrollIntoView({block:"center", behavior:"smooth"}); } catch(e) { el.scrollIntoView(); } }
+}
+document.addEventListener("focusin", e => { if (!isField(e.target)) return;
+  document.body.classList.add("typing"); [120, 350, 700].forEach(t => setTimeout(keepFieldVisible, t)); });
+document.addEventListener("focusout", () => setTimeout(() => { if (!isField(document.activeElement)) document.body.classList.remove("typing"); }, 60));
+window.addEventListener("resize", () => setTimeout(keepFieldVisible, 60));
+if (window.visualViewport) window.visualViewport.addEventListener("resize", () => setTimeout(keepFieldVisible, 60));
 function go(v){
   if (v.name === "log") S.knownPRs = prKeys(prSets(v.date));
   view().sy = window.scrollY;            // remember where this screen was scrolled, for the way back
